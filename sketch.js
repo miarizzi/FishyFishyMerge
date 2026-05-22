@@ -157,7 +157,6 @@ function mousePressed() {
       let cW = homeCredits.width * 0.65;
       let cH = homeCredits.height * 0.65;
 
-      // Start Button Clicked
       if (mouseX > centerX - sW/2 && mouseX < centerX + sW/2 && mouseY > sY - sH/2 && mouseY < sY + sH/2) {
         screen = 3;
         transitionTarget = 4; 
@@ -165,11 +164,9 @@ function mousePressed() {
         bubbleSound.play(); 
         bubbleSound.amp(sfxVol);
       } 
-      // Options Button Clicked
       else if (mouseX > centerX - oW/2 && mouseX < centerX + oW/2 && mouseY > oY - oH/2 && mouseY < oY + oH/2) {
         isPaused = true;
       } 
-      // Credits Button Clicked
       else if (mouseX > centerX - cW/2 && mouseX < centerX + cW/2 && mouseY > cY - cH/2 && mouseY < cY + cH/2) {
         showCredits = true;
       }
@@ -282,13 +279,14 @@ function resetGame() {
 // --------------------------- BUBBLE CLASS ---------------------------
 class Bubble {
   constructor(x, y, level) {
-    this.gravity = 0.4; 
+    this.gravity = 0.55; 
     this.floorY = 675;
     this.falling = false;
     this.shouldDelete = false;
     this.velocityX = 0;
     this.velocityY = 0;
     this.aboveLineFrames = 0; 
+    this.isStatic = false; 
 
     if (x === undefined && y === undefined && level === undefined) {
       this.x = 450;
@@ -304,17 +302,13 @@ class Bubble {
   }
 
   initStats() {
-    let diameters = [55, 75, 95, 115, 135, 155, 175, 195, 215, 235];
+    let diameters = [55, 75, 95, 115, 135, 155, 185, 205, 225, 245];
     if (this.level >= 0 && this.level < diameters.length) {
       this.diameter = diameters[this.level];
     }
 
     this.radiusX = this.diameter / 2;
     this.radiusY = this.diameter / 2;
-
-    if (this.level === 6) {
-      this.radiusY = this.radiusX * 0.45; 
-    }
   }
 
   handleInput() {
@@ -327,31 +321,6 @@ class Bubble {
     }
   }
 
-  applyPhysics() {
-    if (!this.falling) return;
-
-    this.velocityY += this.gravity;
-    this.x += this.velocityX;
-    this.y += this.velocityY;
-
-    this.velocityX *= 0.96;
-    this.velocityY *= 0.96;
-
-    if (this.x - this.radiusX <= 150) {
-      this.x = 150 + this.radiusX;
-      this.velocityX = abs(this.velocityX) * 0.3; 
-    }
-    if (this.x + this.radiusX >= width) {
-      this.x = width - this.radiusX;
-      this.velocityX = -abs(this.velocityX) * 0.3;
-    }
-    if (this.y + this.radiusY >= this.floorY) {
-      this.y = this.floorY - this.radiusY;
-      this.velocityY = 0;
-      this.velocityX *= 0.85; 
-    }
-  }
-
   display() {
     imageMode(CENTER);
     if (this.level >= 0 && this.level < fishImages.length) {
@@ -359,78 +328,110 @@ class Bubble {
     }
     imageMode(CORNER); 
   }
-}
 
-// --------------------------- EVIL PHYSICS ---------------------------
-function resolveCollisions() {
-  for (let sim = 0; sim < 5; sim++) {
-    for (let i = 0; i < bubbles.length; i++) {
-      for (let j = i + 1; j < bubbles.length; j++) {
-        let b1 = bubbles[i];
-        let b2 = bubbles[j];
+  applyPhysics() {
+    if (!this.falling) return;
 
-        if (b1.shouldDelete || b2.shouldDelete) continue;
+    if (!this.isStatic) {
+      this.velocityY += this.gravity;
+      
+      if (this.velocityY > 14) this.velocityY = 14;
 
-        let dx = b2.x - b1.x;
-        let dy = b2.y - b1.y;
-        let distance = sqrt(dx * dx + dy * dy);
+      this.x += this.velocityX;
+      this.y += this.velocityY;
 
-        let angle = atan2(dy, dx);
-        let cosA = cos(angle);
-        let sinA = sin(angle);
+      this.velocityX *= 0.95; 
+      this.velocityY *= 0.98;
+    }
 
-        let r1 = (b1.radiusX * b1.radiusY) / sqrt(pow(b1.radiusY * cosA, 2) + pow(b1.radiusX * sinA, 2));
-        let r2 = (b2.radiusX * b2.radiusY) / sqrt(pow(b2.radiusY * cosA, 2) + pow(b2.radiusX * sinA, 2));
-        let minDistance = r1 + r2;
+    if (abs(this.velocityX) < 0.08 && abs(this.velocityY) < 0.08) {
+      this.velocityX = 0;
+      this.velocityY = 0;
+      this.isStatic = true;
+    }
 
-        if (distance < minDistance) {
-          if (b1.level === b2.level && b1.level < 8) {
-            b1.shouldDelete = true;
-            b2.shouldDelete = true;
-            continue;
-          }
+    if (this.y + this.radiusY >= this.floorY) {
+      this.y = this.floorY - this.radiusY;
+      this.velocityY = 0; 
+      this.velocityX *= 0.65; 
+      if (abs(this.velocityX) < 0.15) {
+        this.velocityX = 0;
+        this.isStatic = true;
+      }
+    }
 
-          let overlap = minDistance - distance;
-          if (distance === 0) {
-            dx = random(-1, 1);
-            dy = random(-1, 1);
-            distance = sqrt(dx * dx + dy * dy);
-          }
+    if (this.x - this.radiusX <= 150) {
+      this.x = 150 + this.radiusX;
+      this.velocityX *= -0.1; 
+    }
+    if (this.x + this.radiusX >= width) {
+      this.x = width - this.radiusX;
+      this.velocityX *= -0.1;
+    }
+  }
 
-          let nx = dx / distance;
-          let ny = dy / distance;
+  checkCollisions(others) {
+    if (!this.falling) return;
 
-          b1.x -= nx * overlap * 0.5;
-          b1.y -= ny * overlap * 0.5;
-          b2.x += nx * overlap * 0.5;
-          b2.y += ny * overlap * 0.5;
+    for (let other of others) {
+      if (other === this || !other.falling || other.shouldDelete || this.shouldDelete) continue;
 
-          let rvx = b2.velocityX - b1.velocityX;
-          let rvy = b2.velocityY - b1.velocityY;
-          let velAlongNormal = rvx * nx + rvy * ny;
+      let dx = this.x - other.x;
+      let dy = this.y - other.y;
+      let d = dist(this.x, this.y, other.x, other.y);
+      let minD = (this.diameter + other.diameter) / 2;
 
-          if (velAlongNormal < 0) {
-            let restitution = 0.15; 
-            let impulse = -(1 + restitution) * velAlongNormal;
-            impulse /= 2;
+      if (d < minD && d > 0) {
+        
+        if (this.level === other.level && this.level < 8) {
+          this.shouldDelete = true;
+          other.shouldDelete = true;
+          return; 
+        }
 
-            b1.velocityX -= nx * impulse;
-            b1.velocityY -= ny * impulse;
-            b2.velocityX += nx * impulse;
-            b2.velocityY += ny * impulse;
-          }
+        this.isStatic = false;
+        other.isStatic = false;
 
-          let slideForce = 0.18;
-          if (b1.y < b2.y) {
-            b1.velocityX -= nx * slideForce;
+        let overlap = minD - d;
+        let nx = dx / d; 
+        let ny = dy / d; 
+
+        let moveWeight = 0.5;
+        
+        if (this.y < other.y) {
+          if (abs(nx) < 0.18) {
+            moveWeight = 1.0; 
+            this.velocityX *= 0.1; 
+            other.velocityX *= 0.1;
           } else {
-            b2.velocityX += nx * slideForce;
+            moveWeight = 0.85; 
+            this.velocityX += nx * 0.35; 
+            this.velocityY += 1.2;       
+          }
+        } else {
+          if (abs(nx) < 0.18) {
+            moveWeight = 0.0; 
+          } else {
+            moveWeight = 0.15;
           }
         }
+
+        let pushX = nx * overlap;
+        let pushY = ny * overlap;
+
+        this.x += pushX * moveWeight;
+        this.y += pushY * moveWeight;
+        other.x -= pushX * (1 - moveWeight);
+        other.y -= pushY * (1 - moveWeight);
+
+        this.velocityX *= 0.6;
+        this.velocityY *= 0.6;
+        other.velocityX *= 0.7;
+        other.velocityY *= 0.7;
       }
     }
   }
-}
+} 
 
 // --------------------------- SCREENS & UI ---------------------------
 function drawHomeScreen() {
@@ -444,7 +445,6 @@ function drawHomeScreen() {
   let spacing = 85;   
   let creditsOffset = -15; 
 
-  // --- START BUTTON ---
   let sW = start.width * 0.75;
   let sH = start.height * 0.75;
   let sY = startY; 
@@ -454,7 +454,6 @@ function drawHomeScreen() {
     image(start, centerX, sY, sW, sH);
   }
 
-  // --- OPTIONS BUTTON ---
   let oW = options.width * 0.65;
   let oH = options.height * 0.65;
   let oY = startY + spacing;
@@ -464,7 +463,6 @@ function drawHomeScreen() {
     image(options, centerX, oY, oW, oH);
   }
 
-  // --- CREDITS BUTTON ---
   let cW = homeCredits.width * 0.65;
   let cH = homeCredits.height * 0.65;
   let cY = startY + (spacing * 2) + creditsOffset; 
@@ -544,7 +542,9 @@ function handleGameLogic() {
     b.applyPhysics();
   }
 
-  resolveCollisions();
+  for (let b of bubbles) {
+    b.checkCollisions(bubbles);
+  }
 
   for (let i = bubbles.length - 1; i >= 0; i--) {
     let b = bubbles[i];
@@ -555,9 +555,7 @@ function handleGameLogic() {
   }
 
   for (let b of bubbles) {
-    let currentSpeed = sqrt(b.velocityX * b.velocityX + b.velocityY * b.velocityY);
-    
-    if (b.falling && (b.y - b.radiusY) < 223 && currentSpeed < 0.25) {
+    if (b.falling && (b.y - b.radiusY) <= 285) {
       b.aboveLineFrames++;
       if (b.aboveLineFrames > 90) { 
         screen = 2; 
@@ -698,7 +696,6 @@ function drawTransition() {
 
   if (currentFrame >= transitionFrames.length) {
     currentFrame = 0; 
-    
     screen = transitionTarget; 
     
     if (screen === 4) {
@@ -768,6 +765,7 @@ function checkSpawning() {
   }
 }
 
+// --- SLIDER RENDERING ---
 function drawSlider(x, y, vol, label) {
   let sliderWidth = 150;
   fill(255);
